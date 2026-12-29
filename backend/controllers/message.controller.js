@@ -20,4 +20,17 @@ const sendMessage = async (req, res, next) => {
     }
 };
 
-module.exports = { sendMessage };
+const getMessages = async (req, res, next) => {
+    try {
+        const messages = await Message.findAll({
+            attributes: ['id', 'userId', 'message', 'createdAt'],
+            order: [['createdAt', 'ASC']],
+        });
+
+        return responseHandler(res, 200, 'Messages fetched successfully', messages);
+    } catch (error) {
+        next(error);
+    }
+};
+
+module.exports = { sendMessage, getMessages };

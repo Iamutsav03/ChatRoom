@@ -170,5 +170,34 @@ searchInputEl.addEventListener("input", (e) => {
     renderChatList(e.target.value);
 });
 
+async function loadMessages() {
+    try {
+        const res = await fetch("http://localhost:3000/message");
+        const result = await res.json();
+
+        if (!result.success || !Array.isArray(result.data)) return;
+
+        const currentUserId = Number(localStorage.getItem("userId")) || 1;
+        const chat = conversations.find((c) => c.id === activeChatId);
+        if (!chat) return;
+
+        chat.messages = result.data.map((msg) => ({
+            text: msg.message,
+            userId: msg.userId,
+            type: msg.userId === currentUserId ? "outgoing" : "incoming",
+            time: new Date(msg.createdAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit"
+            })
+        }));
+
+        renderChatList(searchInputEl.value);
+        renderMessages();
+    } catch (error) {
+        console.error("Failed to fetch messages:", error);
+    }
+}
+
 renderChatList();
 renderMessages();
+loadMessages();
