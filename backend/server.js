@@ -15,6 +15,7 @@ const { Message } = require('./models/associations');
 const userRoutes = require('./routers/user.router');
 const messageRoutes = require('./routers/message.router');
 const errorHandler = require('./middlewares/errorHandler');
+const socketAuth = require('./middlewares/socketAuth');
 
 app.use(cors());
 app.use(express.json());
@@ -25,14 +26,19 @@ app.use('/message', messageRoutes);
 
 app.use(errorHandler);
 
+io.use(socketAuth);
+
 io.on('connection', (socket) => {
-    console.log('User connected:', socket.id);
+    console.log('User connected:', socket.id, 'User ID:', socket.user.id);
 
-    socket.on('sendMessage', async ({ userId, message }) => {
+    socket.on('sendMessage', async ({ message }) => {
         try {
-            if (!userId || !message) return;
+            if (!message) return;
 
-            const newMessage = await Message.create({ userId, message });
+            const newMessage = await Message.create({
+                userId: socket.user.id,
+                message,
+            });
             io.emit('newMessage', newMessage);
         } catch (error) {
             console.error('Socket sendMessage error:', error);
