@@ -43,6 +43,15 @@ const conversations = [
 ];
 
 let activeChatId = 1;
+let activeRoom = null;
+
+function getCurrentUserId() {
+    return Number(localStorage.getItem("userId")) || 1;
+}
+
+function getRoomId(userA, userB) {
+    return [userA, userB].sort((a, b) => a - b).join("_");
+}
 
 const chatListEl = document.getElementById("chatList");
 const messagesContainerEl = document.getElementById("messagesContainer");
@@ -90,6 +99,8 @@ function renderChatList(filterText = "") {
         item.addEventListener("click", () => {
             activeChatId = chat.id;
             chat.unread = 0;
+            activeRoom = getRoomId(getCurrentUserId(), activeChatId);
+            socket.emit("join_room", activeRoom);
             renderChatList(searchInputEl.value);
             renderMessages();
         });
@@ -131,16 +142,27 @@ function renderMessages() {
     scrollToBottom();
 }
 
-const socket = io("http://localhost:3000");
+const socket = io("http://localhost:3000", {
+    auth: {
+        token: localStorage.getItem("token")
+    }
+});
+
+function joinActiveRoom() {
+    activeRoom = getRoomId(getCurrentUserId(), activeChatId);
+    socket.emit("join_room", activeRoom);
+}
 
 messageFormEl.addEventListener("submit", (e) => {
     e.preventDefault();
     const text = messageInputEl.value.trim();
     if (!text) return;
 
-    const userId = Number(localStorage.getItem("userId")) || 1;
-    socket.emit("sendMessage", { userId, message: text });
+    if (!activeRoom) {
+        joinActiveRoom();
+    }
 
+    socket.emit("new_message", { room: activeRoom, message: text });
     messageInputEl.value = "";
 });
 
@@ -148,8 +170,8 @@ searchInputEl.addEventListener("input", (e) => {
     renderChatList(e.target.value);
 });
 
-socket.on("newMessage", (msg) => {
-    const currentUserId = Number(localStorage.getItem("userId")) || 1;
+socket.on("new_message", (msg) => {
+    const currentUserId = getCurrentUserId();
     const chat = conversations.find((c) => c.id === activeChatId);
     if (!chat) return;
 
@@ -174,7 +196,7 @@ async function loadMessages() {
 
         if (!result.success || !Array.isArray(result.data)) return;
 
-        const currentUserId = Number(localStorage.getItem("userId")) || 1;
+        const currentUserId = getCurrentUserId();
         const chat = conversations.find((c) => c.id === activeChatId);
         if (!chat) return;
 
@@ -197,4 +219,5 @@ async function loadMessages() {
 
 renderChatList();
 renderMessages();
+joinActiveRoom();
 loadMessages();
