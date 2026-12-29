@@ -1,9 +1,17 @@
+const http = require('http');
 const express = require('express');
 const cors = require('cors');
+const { Server } = require('socket.io');
 const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: {
+        origin: '*',
+    },
+});
 
 const db = require('./config/db');
-require('./models/associations');
+const { Message } = require('./models/associations');
 const userRoutes = require('./routers/user.router');
 const messageRoutes = require('./routers/message.router');
 const errorHandler = require('./middlewares/errorHandler');
@@ -17,6 +25,25 @@ app.use('/message', messageRoutes);
 
 app.use(errorHandler);
 
+io.on('connection', (socket) => {
+    console.log('User connected:', socket.id);
+
+    socket.on('sendMessage', async ({ userId, message }) => {
+        try {
+            if (!userId || !message) return;
+
+            const newMessage = await Message.create({ userId, message });
+            io.emit('newMessage', newMessage);
+        } catch (error) {
+            console.error('Socket sendMessage error:', error);
+        }
+    });
+
+    socket.on('disconnect', () => {
+        console.log('User disconnected:', socket.id);
+    });
+});
+
 const startserver = async () => {
 
     try {
@@ -24,7 +51,7 @@ const startserver = async () => {
         await db.sync();
 
         const PORT = process.env.PORT || 3000;
-        app.listen(PORT, () => {
+        server.listen(PORT, () => {
             console.log(`Server is running on port ${PORT}`);
         })
     } catch (error) {

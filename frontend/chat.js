@@ -131,46 +131,41 @@ function renderMessages() {
     scrollToBottom();
 }
 
-messageFormEl.addEventListener("submit", async (e) => {
+const socket = io("http://localhost:3000");
+
+messageFormEl.addEventListener("submit", (e) => {
     e.preventDefault();
     const text = messageInputEl.value.trim();
     if (!text) return;
 
-    const chat = conversations.find((c) => c.id === activeChatId);
-    if (!chat) return;
-
-    chat.messages.push({
-        text,
-        type: "outgoing",
-        time: getCurrentTime()
-    });
+    const userId = Number(localStorage.getItem("userId")) || 1;
+    socket.emit("sendMessage", { userId, message: text });
 
     messageInputEl.value = "";
-    renderChatList(searchInputEl.value);
-    renderMessages();
-
-    try {
-        const userId = Number(localStorage.getItem("userId")) || 1;
-        await fetch("http://localhost:3000/message/send", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                userId,
-                message: text
-            })
-        });
-    } catch (error) {
-        console.error("Failed to send message:", error);
-    }
 });
 
 searchInputEl.addEventListener("input", (e) => {
     renderChatList(e.target.value);
 });
 
-let lastMessageId = null;
+socket.on("newMessage", (msg) => {
+    const currentUserId = Number(localStorage.getItem("userId")) || 1;
+    const chat = conversations.find((c) => c.id === activeChatId);
+    if (!chat) return;
+
+    chat.messages.push({
+        text: msg.message,
+        userId: msg.userId,
+        type: msg.userId === currentUserId ? "outgoing" : "incoming",
+        time: new Date(msg.createdAt).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        })
+    });
+
+    renderChatList(searchInputEl.value);
+    renderMessages();
+});
 
 async function loadMessages() {
     try {
@@ -178,10 +173,6 @@ async function loadMessages() {
         const result = await res.json();
 
         if (!result.success || !Array.isArray(result.data)) return;
-
-        const newestId = result.data.length > 0 ? result.data[result.data.length - 1].id : null;
-        if (newestId === lastMessageId) return;
-        lastMessageId = newestId;
 
         const currentUserId = Number(localStorage.getItem("userId")) || 1;
         const chat = conversations.find((c) => c.id === activeChatId);
@@ -207,4 +198,3 @@ async function loadMessages() {
 renderChatList();
 renderMessages();
 loadMessages();
-setInterval(loadMessages, 3000);
