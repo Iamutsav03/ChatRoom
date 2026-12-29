@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatRoom</title>
+    <link rel="stylesheet" href="chat.css">
+</head>
+<body>
+    <div class="app">
+        <!-- Left Sidebar -->
+        <aside class="sidebar">
+            <header class="sidebar-header">
+                <div class="user-profile">
+                    <div class="avatar avatar-me">Y</div>
+                    <span class="user-name">You</span>
+                </div>
+                <div class="header-actions">
+                    <a href="login.html" class="icon-btn" title="Logout">&#x2192;</a>
+                </div>
+            </header>
+
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search or start new chat">
+            </div>
+
+            <div class="chat-list" id="chatList">
+                <!-- Populated by chat.js -->
+            </div>
+        </aside>
+
+        <!-- Right Chat Area -->
+        <main class="chat-area">
+            <header class="chat-header">
+                <div class="chat-contact">
+                    <div class="avatar" id="activeAvatar">A</div>
+                    <div class="contact-info">
+                        <div class="contact-name" id="activeName">Aarav Sharma</div>
+                        <div class="contact-status" id="activeStatus">online</div>
+                    </div>
+                </div>
+            </header>
+
+            <section class="messages-container" id="messagesContainer">
+                <!-- Populated by chat.js -->
+            </section>
+
+            <form class="message-composer" id="messageForm">
+                <button type="button" class="icon-btn" title="Attach">&#128206;</button>
+                <input
+                    type="text"
+                    id="messageInput"
+                    placeholder="Type a message..."
+                    autocomplete="off"
+                >
+                <button type="submit" class="send-btn" title="Send">&#10148;</button>
+            </form>
+        </main>
+    </div>
+
+    <script src="chat.js"></script>
+</body>
+</html>
