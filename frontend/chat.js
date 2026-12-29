@@ -131,7 +131,7 @@ function renderMessages() {
     scrollToBottom();
 }
 
-messageFormEl.addEventListener("submit", (e) => {
+messageFormEl.addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = messageInputEl.value.trim();
     if (!text) return;
@@ -148,6 +148,22 @@ messageFormEl.addEventListener("submit", (e) => {
     messageInputEl.value = "";
     renderChatList(searchInputEl.value);
     renderMessages();
+
+    try {
+        const userId = Number(localStorage.getItem("userId")) || 1;
+        await fetch("http://localhost:3000/message/send", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                userId,
+                message: text
+            })
+        });
+    } catch (error) {
+        console.error("Failed to send message:", error);
+    }
 });
 
 searchInputEl.addEventListener("input", (e) => {
