@@ -170,12 +170,18 @@ searchInputEl.addEventListener("input", (e) => {
     renderChatList(e.target.value);
 });
 
+let lastMessageId = null;
+
 async function loadMessages() {
     try {
         const res = await fetch("http://localhost:3000/message");
         const result = await res.json();
 
         if (!result.success || !Array.isArray(result.data)) return;
+
+        const newestId = result.data.length > 0 ? result.data[result.data.length - 1].id : null;
+        if (newestId === lastMessageId) return;
+        lastMessageId = newestId;
 
         const currentUserId = Number(localStorage.getItem("userId")) || 1;
         const chat = conversations.find((c) => c.id === activeChatId);
@@ -201,3 +207,4 @@ async function loadMessages() {
 renderChatList();
 renderMessages();
 loadMessages();
+setInterval(loadMessages, 3000);
