@@ -16,6 +16,7 @@
                     <span class="user-name">You</span>
                 </div>
                 <div class="header-actions">
+                    <button type="button" class="icon-btn" id="newGroupBtn" title="New Group">+</button>
                     <a href="login.html" class="icon-btn" title="Logout">&#x2192;</a>
                 </div>
             </header>
@@ -56,6 +57,21 @@
                 <button type="submit" class="send-btn" title="Send">&#10148;</button>
             </form>
         </main>
+    </div>
+
+    <!-- Create Group Modal -->
+    <div class="modal-overlay hidden" id="groupModal">
+        <div class="modal-card">
+            <h3>Create Group</h3>
+            <form id="createGroupForm">
+                <input type="text" id="groupNameInput" placeholder="Group name" required>
+                <input type="text" id="groupMembersInput" placeholder="Member IDs (e.g. 2, 3)">
+                <div class="modal-actions">
+                    <button type="button" class="modal-btn cancel" id="closeGroupModal">Cancel</button>
+                    <button type="submit" class="modal-btn primary">Create</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <script src="http://localhost:3000/socket.io/socket.io.js"></script>

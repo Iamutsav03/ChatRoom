@@ -43,6 +43,7 @@ const conversations = [
 ];
 
 let activeChatId = 1;
+let activeChatType = "personal";
 let activeRoom = null;
 
 function getCurrentUserId() {
@@ -51,6 +52,12 @@ function getCurrentUserId() {
 
 function getRoomId(userA, userB) {
     return [userA, userB].sort((a, b) => a - b).join("_");
+}
+
+function getActiveChat() {
+    return conversations.find(
+        (c) => c.id === activeChatId && (c.type || "personal") === activeChatType
+    );
 }
 
 const chatListEl = document.getElementById("chatList");
@@ -79,14 +86,16 @@ function renderChatList(filterText = "") {
 
     filtered.forEach((chat) => {
         const lastMsg = chat.messages[chat.messages.length - 1];
+        const chatType = chat.type || "personal";
+        const isActive = chat.id === activeChatId && chatType === activeChatType;
         const item = document.createElement("div");
-        item.className = `chat-item ${chat.id === activeChatId ? "active" : ""}`;
+        item.className = `chat-item ${isActive ? "active" : ""}`;
 
         item.innerHTML = `
             <div class="avatar" style="background-color: ${chat.color}">${chat.avatar}</div>
             <div class="chat-item-body">
                 <div class="chat-item-top">
-                    <span class="chat-item-name">${chat.name}</span>
+                    <span class="chat-item-name">${chat.name}${chatType === "group" ? `<span class="group-tag">Group</span>` : ""}</span>
                     <span class="chat-item-time">${lastMsg ? lastMsg.time : ""}</span>
                 </div>
                 <div class="chat-item-bottom">
@@ -98,9 +107,17 @@ function renderChatList(filterText = "") {
 
         item.addEventListener("click", () => {
             activeChatId = chat.id;
+            activeChatType = chatType;
             chat.unread = 0;
-            activeRoom = getRoomId(getCurrentUserId(), activeChatId);
-            socket.emit("join_room", activeRoom);
+
+            if (chatType === "group") {
+                activeRoom = `group_${chat.id}`;
+                socket.emit("join_group", chat.id);
+            } else {
+                activeRoom = getRoomId(getCurrentUserId(), activeChatId);
+                socket.emit("join_room", activeRoom);
+            }
+
             renderChatList(searchInputEl.value);
             renderMessages();
         });
@@ -110,7 +127,7 @@ function renderChatList(filterText = "") {
 }
 
 function renderMessages() {
-    const chat = conversations.find((c) => c.id === activeChatId);
+    const chat = getActiveChat();
     if (!chat) return;
 
     activeNameEl.textContent = chat.name;
@@ -158,11 +175,15 @@ messageFormEl.addEventListener("submit", (e) => {
     const text = messageInputEl.value.trim();
     if (!text) return;
 
-    if (!activeRoom) {
-        joinActiveRoom();
+    if (activeChatType === "group") {
+        socket.emit("group_message", { groupId: activeChatId, message: text });
+    } else {
+        if (!activeRoom) {
+            joinActiveRoom();
+        }
+        socket.emit("new_message", { room: activeRoom, message: text });
     }
 
-    socket.emit("new_message", { room: activeRoom, message: text });
     messageInputEl.value = "";
 });
 
@@ -172,8 +193,8 @@ searchInputEl.addEventListener("input", (e) => {
 
 socket.on("new_message", (msg) => {
     const currentUserId = getCurrentUserId();
-    const chat = conversations.find((c) => c.id === activeChatId);
-    if (!chat) return;
+    const chat = getActiveChat();
+    if (!chat || activeChatType !== "personal") return;
 
     chat.messages.push({
         text: msg.message,
@@ -189,6 +210,120 @@ socket.on("new_message", (msg) => {
     renderMessages();
 });
 
+socket.on("group_message", (msg) => {
+    const currentUserId = getCurrentUserId();
+    const group = conversations.find((c) => c.type === "group" && c.id === msg.groupId);
+    if (!group) return;
+
+    group.messages.push({
+        text: msg.message,
+        userId: msg.userId,
+        type: msg.userId === currentUserId ? "outgoing" : "incoming",
+        time: new Date(msg.createdAt).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        })
+    });
+
+    renderChatList(searchInputEl.value);
+    if (activeChatType === "group" && activeChatId === msg.groupId) {
+        renderMessages();
+    }
+});
+
+// Group modal & API integration
+const newGroupBtnEl = document.getElementById("newGroupBtn");
+const groupModalEl = document.getElementById("groupModal");
+const closeGroupModalEl = document.getElementById("closeGroupModal");
+const createGroupFormEl = document.getElementById("createGroupForm");
+const groupNameInputEl = document.getElementById("groupNameInput");
+const groupMembersInputEl = document.getElementById("groupMembersInput");
+
+if (newGroupBtnEl) {
+    newGroupBtnEl.addEventListener("click", () => {
+        groupModalEl.classList.remove("hidden");
+    });
+}
+
+if (closeGroupModalEl) {
+    closeGroupModalEl.addEventListener("click", () => {
+        groupModalEl.classList.add("hidden");
+    });
+}
+
+if (createGroupFormEl) {
+    createGroupFormEl.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = groupNameInputEl.value.trim();
+        if (!name) return;
+
+        const members = groupMembersInputEl.value
+            .split(",")
+            .map((id) => Number(id.trim()))
+            .filter((id) => !Number.isNaN(id) && id > 0);
+
+        try {
+            const res = await fetch("http://localhost:3000/group/create", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name,
+                    createdBy: getCurrentUserId(),
+                    members
+                })
+            });
+            const result = await res.json();
+
+            if (result.success && result.data) {
+                const group = result.data;
+                conversations.push({
+                    id: group.id,
+                    type: "group",
+                    name: group.name,
+                    avatar: group.name.charAt(0).toUpperCase(),
+                    color: "#00a884",
+                    status: "Group chat",
+                    unread: 0,
+                    messages: []
+                });
+                groupNameInputEl.value = "";
+                groupMembersInputEl.value = "";
+                groupModalEl.classList.add("hidden");
+                renderChatList(searchInputEl.value);
+            }
+        } catch (error) {
+            console.error("Failed to create group:", error);
+        }
+    });
+}
+
+async function loadGroups() {
+    try {
+        const res = await fetch(`http://localhost:3000/group/${getCurrentUserId()}`);
+        const result = await res.json();
+        if (!result.success || !Array.isArray(result.data)) return;
+
+        result.data.forEach((group) => {
+            if (!conversations.some((c) => c.type === "group" && c.id === group.id)) {
+                conversations.push({
+                    id: group.id,
+                    type: "group",
+                    name: group.name,
+                    avatar: group.name.charAt(0).toUpperCase(),
+                    color: "#00a884",
+                    status: "Group chat",
+                    unread: 0,
+                    messages: []
+                });
+            }
+        });
+
+        renderChatList(searchInputEl.value);
+    } catch (error) {
+        console.error("Failed to load groups:", error);
+    }
+}
+
 async function loadMessages() {
     try {
         const res = await fetch("http://localhost:3000/message");
@@ -197,7 +332,7 @@ async function loadMessages() {
         if (!result.success || !Array.isArray(result.data)) return;
 
         const currentUserId = getCurrentUserId();
-        const chat = conversations.find((c) => c.id === activeChatId);
+        const chat = conversations.find((c) => c.id === activeChatId && (c.type || "personal") === "personal");
         if (!chat) return;
 
         chat.messages = result.data.map((msg) => ({
@@ -221,3 +356,4 @@ renderChatList();
 renderMessages();
 joinActiveRoom();
 loadMessages();
+loadGroups();
