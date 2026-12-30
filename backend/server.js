@@ -9,6 +9,7 @@ require('./models/associations');
 const initSocket = require('./socket-io');
 const userRoutes = require('./routers/user.router');
 const messageRoutes = require('./routers/message.router');
+const groupRoutes = require('./routers/group.router');
 const errorHandler = require('./middlewares/errorHandler');
 
 app.use(cors());
@@ -17,6 +18,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use('/user', userRoutes);
 app.use('/message', messageRoutes);
+app.use('/group', groupRoutes);
 
 app.use(errorHandler);
 
